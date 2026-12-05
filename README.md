@@ -18,4 +18,5 @@ The repository will include the SQL files for the database, along with the PHP, 
 - PHP
 - HTML
 - CSS
+- Bootstrap
 - XAMPP
