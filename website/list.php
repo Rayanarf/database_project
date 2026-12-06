@@ -1,15 +1,19 @@
 <?php
-
-include("header.html");
+$title = "Customer Invoices";
+$page = "search";
+include("header.php");
 
 if (isset($_GET["customerid"])) {
-    $id = $_GET["customerid"];
+    $id = trim($_GET["customerid"]);
 } else {
     $id = "";
 }
 
-if (!is_string($id) || !ctype_digit($id) || (int) $id < 1) {
-    die('Please enter a valid customer ID. <a href="./invoice.html">Go back</a>');
+if (!ctype_digit($id) || (int) $id < 1) {
+    echo '<div class="message error">Please enter a valid customer ID (a positive whole number). '
+        . '<a href="search.php">Search again</a></div>';
+    include("footer.php");
+    exit;
 }
 
 $id = (int) $id;
@@ -17,91 +21,89 @@ $id = (int) $id;
 try {
     $con = mysqli_connect("localhost", "root", "", "garage");
 
-    $sql = "SELECT
-                Vehicle.*,
-                Customer.firstNameCustomer,
-                Customer.lastNameCustomer,
-                Invoice.idInvoice,
-                Invoice.invoiceNo,
-                Invoice.invoiceDate,
-                invoice_totals.totalDue
-            FROM Customer, Vehicle, Invoice, invoice_totals
-            WHERE Vehicle.idCustomer = Customer.idCustomer
-            AND Invoice.idVehicle = Vehicle.idVehicle
-            AND invoice_totals.idInvoice = Invoice.idInvoice
-            AND Customer.idCustomer = $id
-            ORDER BY Vehicle.idVehicle, Invoice.invoiceDate, Invoice.idInvoice;";
+    // 1. Find the customer.
+    $sql = "SELECT firstNameCustomer, lastNameCustomer
+            FROM Customer
+            WHERE idCustomer = ?";
 
-    $result = mysqli_query($con, $sql);
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    $customer = mysqli_fetch_assoc($result);
+    mysqli_stmt_close($stmt);
 
-} catch (mysqli_sql_exception) {
-    die('Could not load the vehicles and invoices. <a href="./invoice.html">Go back</a>');
+    if (!$customer) {
+        echo '<div class="message error">Sorry, there is no customer with ID ' . $id
+            . '. Please check the number and <a href="search.php">search again</a>.</div>';
+        mysqli_close($con);
+        include("footer.php");
+        exit;
+    }
+
+    // 2. Get all invoices of this customer (for all of their vehicles).
+    $sql = "SELECT Invoice.idInvoice, Invoice.invoiceNo, Invoice.invoiceDate,
+                   Vehicle.make, Vehicle.model, Vehicle.plate,
+                   invoice_totals.totalDue
+            FROM Invoice, Vehicle, invoice_totals
+            WHERE Invoice.idVehicle = Vehicle.idVehicle
+              AND Invoice.idInvoice = invoice_totals.idInvoice
+              AND Vehicle.idCustomer = ?
+            ORDER BY Invoice.invoiceDate, Invoice.idInvoice";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    mysqli_stmt_close($stmt);
+
+} catch (mysqli_sql_exception $error) {
+    echo '<div class="message error">Could not load the invoices. Please try again later. '
+        . '<a href="search.php">Go back</a></div>';
+    include("footer.php");
+    exit;
 }
 
-echo '<main class="container py-4">';
-echo '<h1 class="h3 mb-3">Customer Vehicles and Invoices</h1>';
+$fullName = $customer["firstNameCustomer"] . " " . $customer["lastNameCustomer"];
 
-if (mysqli_num_rows($result) === 0) {
-    echo '<p>No vehicles found for customer ID ' . $id . '.</p>';
+echo '<h1>Invoices of ' . htmlspecialchars($fullName) . '</h1>';
+echo '<div class="panel">';
+echo '<p><strong>Customer ID:</strong> ' . $id . '</p>';
+echo '<p><strong>Name:</strong> ' . htmlspecialchars($fullName) . '</p>';
+echo '</div>';
+
+if (mysqli_num_rows($result) == 0) {
+    echo '<div class="message error">This customer has no invoices yet.</div>';
 } else {
-    $customer = mysqli_fetch_assoc($result);
-    $fullName = $customer["firstNameCustomer"] . " " . $customer["lastNameCustomer"];
-
-    echo '<p class="border rounded px-3 py-2 mb-3">'
-    . '<strong>Customer ID:</strong> ' . (int) $id
-    . ' <span class="mx-2">|</span> '
-    . '<strong>Customer Name:</strong> ' . htmlspecialchars($fullName)
-    . '</p>';
-    
-
-    mysqli_data_seek($result, 0);
-
-    echo '
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Vehicle ID</th>
-                        <th>Plate</th>
-                        <th>Make</th>
-                        <th>Model</th>
-                        <th>Model Year</th>
-                        <th>Invoice Number</th>
-                        <th>Invoice Date</th>
-                        <th class="text-end">Total (OMR)</th>
-                    </tr>
-                </thead>
-                <tbody>';
+    echo '<table class="data">
+            <thead>
+                <tr>
+                    <th>Invoice Number</th>
+                    <th>Date</th>
+                    <th>Vehicle</th>
+                    <th>Plate</th>
+                    <th class="amount">Total (OMR)</th>
+                </tr>
+            </thead>
+            <tbody>';
 
     while ($row = mysqli_fetch_assoc($result)) {
         echo '<tr>';
-        echo '<td>' . (int) $row["idVehicle"] . '</td>';
+        echo '<td><a href="invoice.php?idInvoice=' . (int) $row["idInvoice"] . '">'
+            . htmlspecialchars($row["invoiceNo"]) . '</a></td>';
+        echo '<td>' . date("d/m/Y", strtotime($row["invoiceDate"])) . '</td>';
+        echo '<td>' . htmlspecialchars($row["make"] . " " . $row["model"]) . '</td>';
         echo '<td>' . htmlspecialchars($row["plate"]) . '</td>';
-        echo '<td>' . htmlspecialchars($row["make"]) . '</td>';
-        echo '<td>' . htmlspecialchars($row["model"]) . '</td>';
-        echo '<td>' . (int) $row["modelYear"] . '</td>';
-
-        if ($row["idInvoice"] === null) {
-            echo '<td colspan="3">No invoices</td>';
-        } else {
-            echo '<td><a href="invoice.php?idInvoice=' . (int) $row["idInvoice"] . '">'
-                . htmlspecialchars($row["invoiceNo"]) . '</a></td>';
-
-            echo '<td>' . htmlspecialchars($row["invoiceDate"]) . '</td>';
-            echo '<td class="text-end">'
-                . ($row["totalDue"] === null ? '—' : number_format((float) $row["totalDue"], 3))
-                . '</td>';
-        }
-
+        echo '<td class="amount">' . number_format((float) $row["totalDue"], 3) . '</td>';
         echo '</tr>';
     }
 
-    echo '</tbody></table></div>';
+    echo '</tbody></table>';
 }
-
-echo '<a href="./invoice.html">Search again</a>';
-echo '</main>';
 
 mysqli_close($con);
 
-echo '</body></html>';
+echo '<a href="search.php">Search another customer</a>';
+
+include("footer.php");
+?>

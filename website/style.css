@@ -1,0 +1,125 @@
+/* Fast Fix Garage - shared style sheet for all pages */
+
+body {
+    background-color: #f4f5f7;
+    color: #222;
+}
+
+/* Header and navigation menu */
+.site-header {
+    background-color: #1f2a37;
+    border-bottom: 4px solid #f5a623;
+}
+
+.site-header .brand {
+    color: #ffffff;
+    font-size: 1.5rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.site-header .nav-link {
+    color: #cfd6de;
+}
+
+.site-header .nav-link:hover,
+.site-header .nav-link.active {
+    color: #ffffff;
+    border-bottom: 2px solid #f5a623;
+}
+
+/* Headings */
+main h1 {
+    font-size: 1.6rem;
+    margin-bottom: 1rem;
+}
+
+main h2 {
+    font-size: 1.2rem;
+    margin-top: 1.5rem;
+}
+
+/* White boxes for forms and customer/invoice details */
+.panel {
+    background-color: #ffffff;
+    border: 1px solid #dde1e6;
+    border-radius: 6px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.panel p {
+    margin-bottom: 0.25rem;
+}
+
+form label {
+    font-weight: 600;
+}
+
+/* Result tables */
+table.data {
+    width: 100%;
+    background-color: #ffffff;
+    border-collapse: collapse;
+    margin-bottom: 1.5rem;
+}
+
+table.data th,
+table.data td {
+    border: 1px solid #dde1e6;
+    padding: 0.5rem 0.75rem;
+}
+
+table.data thead th {
+    background-color: #e9edf2;
+}
+
+table.data tfoot th,
+table.data tfoot td {
+    background-color: #f3f5f8;
+    font-weight: 600;
+}
+
+table.data tr.total-due th,
+table.data tr.total-due td {
+    font-size: 1.1rem;
+    font-weight: 700;
+    background-color: #fff6e5;
+}
+
+/* Money and numbers are right-aligned */
+.amount {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Confirmation and error messages */
+.message {
+    padding: 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+}
+
+.message ul {
+    margin-bottom: 0.5rem;
+}
+
+.message.error {
+    background-color: #fdecea;
+    border: 1px solid #f5c2c0;
+    color: #8a1f17;
+}
+
+.message.success {
+    background-color: #e8f5ec;
+    border: 1px solid #b9e0c4;
+    color: #1d5e2f;
+}
+
+/* Footer */
+.site-footer {
+    text-align: center;
+    color: #777;
+    font-size: 0.85rem;
+    padding: 1.5rem 0;
+}

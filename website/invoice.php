@@ -1,6 +1,7 @@
 <?php
-
-include("header.html");
+$title = "Invoice";
+$page = "search";
+include("header.php");
 
 if (isset($_GET["idInvoice"])) {
     $id = $_GET["idInvoice"];
@@ -9,7 +10,9 @@ if (isset($_GET["idInvoice"])) {
 }
 
 if (!is_string($id) || !ctype_digit($id) || (int) $id < 1) {
-    die('Please choose a valid invoice. <a href="./invoice.html">Go back</a>');
+    echo '<div class="message error">Please choose a valid invoice. <a href="search.php">Go back</a></div>';
+    include("footer.php");
+    exit;
 }
 
 $id = (int) $id;
@@ -37,8 +40,11 @@ try {
     $invoice = mysqli_fetch_assoc($result);
 
     if ($invoice === null) {
-        die('<p>No invoice found with ID ' . $id
-            . '. <a href="./invoice.html">Search again</a></p>');
+        echo '<div class="message error">Sorry, there is no invoice with ID ' . $id
+            . '. <a href="search.php">Search again</a></div>';
+        mysqli_close($con);
+        include("footer.php");
+        exit;
     }
 
     // 2. Get the labour lines for this invoice.
@@ -61,38 +67,40 @@ try {
 
     $partsResult = mysqli_query($con, $sql);
 
-} catch (mysqli_sql_exception) {
-    die('Could not load the invoice. <a href="./invoice.html">Go back</a>');
+} catch (mysqli_sql_exception $error) {
+    echo '<div class="message error">Could not load the invoice. Please try again later. <a href="search.php">Go back</a></div>';
+    include("footer.php");
+    exit;
 }
 
 $customerName = $invoice["firstNameCustomer"] . " " . $invoice["lastNameCustomer"];
 $vehicle = trim($invoice["make"] . " " . $invoice["model"] . " " . $invoice["modelYear"]);
 
-echo '<main class="container py-4">';
-echo '<h1 class="h3">Invoice ' . htmlspecialchars($invoice["invoiceNo"]) . '</h1>';
-echo '<p>Fast Fix Garage · Al Khuwair Industrial Street, Muscat · 24 123 456</p>';
+echo '<h1>Fast Fix Garage – Invoice</h1>';
+echo '<p>Al Khuwair Industrial Street, Muscat · Phone: 24 123 456 · Email: info@fastfix.example</p>';
 
-echo '<div class="border rounded p-3 mb-4">';
-echo '<p class="mb-1"><strong>Date:</strong> ' . htmlspecialchars($invoice["invoiceDate"]) . '</p>';
-echo '<p class="mb-1"><strong>Customer:</strong> ' . htmlspecialchars($customerName)
+echo '<div class="panel">';
+echo '<p><strong>Invoice#</strong> ' . htmlspecialchars($invoice["invoiceNo"])
+    . ' | <strong>Date:</strong> ' . date("d/m/Y", strtotime($invoice["invoiceDate"])) . '</p>';
+echo '<p><strong>Customer:</strong> ' . htmlspecialchars($customerName)
     . ' (ID ' . (int) $invoice["idCustomer"] . ')</p>';
-echo '<p class="mb-1"><strong>Phone:</strong> ' . (int) $invoice["phone"]
+echo '<p><strong>Phone:</strong> ' . (int) $invoice["phone"]
     . ' | <strong>Address:</strong> ' . htmlspecialchars((string) $invoice["address"]) . '</p>';
-echo '<p class="mb-1"><strong>Vehicle:</strong> ' . htmlspecialchars($vehicle)
+echo '<p><strong>Vehicle:</strong> ' . htmlspecialchars($vehicle)
     . ' | <strong>Plate:</strong> ' . htmlspecialchars($invoice["plate"]) . '</p>';
-echo '<p class="mb-0"><strong>Current loyalty category:</strong> '
+echo '<p><strong>Current loyalty category:</strong> '
     . htmlspecialchars($invoice["label"]) . '</p>';
 echo '</div>';
 
 // Labour table.
-echo '<h2 class="h5">Labour</h2>';
-echo '<div class="table-responsive"><table class="table table-bordered">
+echo '<h2>Labour</h2>';
+echo '<table class="data">
     <thead><tr>
         <th>Service</th>
         <th>Mechanic</th>
-        <th class="text-end">Hours</th>
-        <th class="text-end">Hourly Rate (OMR)</th>
-        <th class="text-end">Amount (OMR)</th>
+        <th class="amount">Hours</th>
+        <th class="amount">Hourly Rate (OMR)</th>
+        <th class="amount">Amount (OMR)</th>
     </tr></thead>
     <tbody>';
 
@@ -106,24 +114,24 @@ while ($row = mysqli_fetch_assoc($labourResult)) {
     echo '<tr>';
     echo '<td>' . htmlspecialchars($row["nameService"]) . '</td>';
     echo '<td>' . htmlspecialchars($mechanic) . '</td>';
-    echo '<td class="text-end">' . $row["hours"] . '</td>';
-    echo '<td class="text-end">' . number_format($row["rateCharged"], 3) . '</td>';
-    echo '<td class="text-end">' . number_format($amount, 3) . '</td>';
+    echo '<td class="amount">' . (float) $row["hours"] . '</td>';
+    echo '<td class="amount">' . number_format($row["rateCharged"], 3) . '</td>';
+    echo '<td class="amount">' . number_format($amount, 3) . '</td>';
     echo '</tr>';
 }
 
 echo '</tbody><tfoot><tr><th colspan="4">Labour Total</th>';
-echo '<td class="text-end">' . number_format($labourTotal, 3) . '</td></tr></tfoot>';
-echo '</table></div>';
+echo '<td class="amount">' . number_format($labourTotal, 3) . '</td></tr></tfoot>';
+echo '</table>';
 
 // Parts table.
-echo '<h2 class="h5">Parts</h2>';
-echo '<div class="table-responsive"><table class="table table-bordered">
+echo '<h2>Parts</h2>';
+echo '<table class="data">
     <thead><tr>
         <th>Part</th>
-        <th class="text-end">Quantity</th>
-        <th class="text-end">Unit Price (OMR)</th>
-        <th class="text-end">Amount (OMR)</th>
+        <th class="amount">Quantity</th>
+        <th class="amount">Unit Price (OMR)</th>
+        <th class="amount">Amount (OMR)</th>
     </tr></thead>
     <tbody>';
 
@@ -135,15 +143,15 @@ while ($row = mysqli_fetch_assoc($partsResult)) {
 
     echo '<tr>';
     echo '<td>' . htmlspecialchars($row["namePart"]) . '</td>';
-    echo '<td class="text-end">' . (int) $row["quantity"] . '</td>';
-    echo '<td class="text-end">' . number_format($row["priceCharged"], 3) . '</td>';
-    echo '<td class="text-end">' . number_format($amount, 3) . '</td>';
+    echo '<td class="amount">' . (int) $row["quantity"] . '</td>';
+    echo '<td class="amount">' . number_format($row["priceCharged"], 3) . '</td>';
+    echo '<td class="amount">' . number_format($amount, 3) . '</td>';
     echo '</tr>';
 }
 
 echo '</tbody><tfoot><tr><th colspan="3">Parts Total</th>';
-echo '<td class="text-end">' . number_format($partsTotal, 3) . '</td></tr></tfoot>';
-echo '</table></div>';
+echo '<td class="amount">' . number_format($partsTotal, 3) . '</td></tr></tfoot>';
+echo '</table>';
 
 // Use the same totals that list.php displays.
 $subtotal = round((float) $invoice["subtotal"], 3);
@@ -153,27 +161,26 @@ $totalDue = (float) $invoice["totalDue"];
 $discountAmount = $subtotal - $afterDiscount;
 $vatAmount = $totalDue - $afterDiscount;
 
-echo '<h2 class="h5">Invoice Summary</h2>';
-echo '<table class="table table-bordered">';
-echo '<thead><tr><th>Description</th><th class="text-end">Amount (OMR)</th></tr></thead>';
+echo '<h2>Invoice Summary</h2>';
+echo '<table class="data">';
+echo '<thead><tr><th>Description</th><th class="amount">Amount (OMR)</th></tr></thead>';
 echo '<tbody>';
-echo '<tr><th>Total Before Discount</th><td class="text-end">'
+echo '<tr><th>Total Before Discount</th><td class="amount">'
     . number_format($subtotal, 3) . '</td></tr>';
-echo '<tr><th>Discount (' . (float) $invoice["discountPct"] . '%)</th><td class="text-end">('
+echo '<tr><th>Discount (' . (float) $invoice["discountPct"] . '%)</th><td class="amount">('
     . number_format($discountAmount, 3) . ')</td></tr>';
-echo '<tr><th>Total After Discount</th><td class="text-end">'
+echo '<tr><th>Total After Discount</th><td class="amount">'
     . number_format($afterDiscount, 3) . '</td></tr>';
-echo '<tr><th>VAT (' . (float) $invoice["vatRate"] . '%)</th><td class="text-end">'
+echo '<tr><th>VAT (' . (float) $invoice["vatRate"] . '%)</th><td class="amount">'
     . number_format($vatAmount, 3) . '</td></tr>';
-echo '<tr><th>Total Due</th><td class="text-end"><strong>'
-    . number_format($totalDue, 3) . '</strong></td></tr>';
+echo '<tr class="total-due"><th>TOTAL DUE (OMR)</th><td class="amount">'
+    . number_format($totalDue, 3) . '</td></tr>';
 echo '</tbody></table>';
 
 echo '<a href="./list.php?customerid=' . (int) $invoice["idCustomer"]
     . '">Back to customer invoices</a>';
 
-echo '</main>';
-
 mysqli_close($con);
 
-echo '</body></html>';
+include("footer.php");
+?>
