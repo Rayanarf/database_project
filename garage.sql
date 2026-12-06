@@ -17,7 +17,8 @@ CREATE TABLE Customer (
     phone INT NOT NULL,
     address VARCHAR(255),
     idCategory INT NOT NULL,
-    FOREIGN KEY (idCategory) REFERENCES Category(idCategory)
+    FOREIGN KEY (idCategory) REFERENCES Category(idCategory),
+    CONSTRAINT uq_customer UNIQUE (firstNameCustomer, lastNameCustomer, phone)
 );
 
 -- 3. Vehicle
